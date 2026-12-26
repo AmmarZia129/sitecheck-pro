@@ -5,6 +5,7 @@ import Link from"next/link";
 import{Printer,Download,FileJson,FileSpreadsheet,Sparkles,Lock,Network,Cookie}from"lucide-react";
 import{AppShell,sevStyle,scoreColor}from"@/components/Shell";
 import{getReport,listReports,kvGet}from"@/lib/store";
+import{getCloudReport,listCloudRuns}from"@/lib/cloud";
 import type{ScanResult,Severity,Category}from"@/lib/scan";
 import{WEIGHTS}from"@/lib/scan";
 function download(name:string,content:string,type:string){
@@ -12,7 +13,7 @@ function download(name:string,content:string,type:string){
 export default function Report(){
  const{id}=useParams<{id:string}>();const[r,setR]=useState<ScanResult|null>(null);const[prev,setPrev]=useState<ScanResult|null>(null);
  const[filter,setFilter]=useState<Severity|"all">("all");const[ai,setAi]=useState("");const[brand,setBrand]=useState<any>({});
- useEffect(()=>{(async()=>{const rep=await getReport(id);setR(rep);setBrand(await kvGet("branding",{}));
+ useEffect(()=>{(async()=>{const rep=(await getReport(id))||(await getCloudReport(id).catch(()=>null));setR(rep);setBrand(await kvGet("branding",{}));
   if(rep){const all=await listReports();setPrev(all.find(x=>x.domain===rep.domain&&x.id!==rep.id&&x.scannedAt<rep.scannedAt)||null)}})()},[id]);
  if(!r)return<AppShell title="Report"><p className="muted">Loading report… (if it never appears, it may have been deleted from this browser)</p></AppShell>;
  const findings=r.findings.filter(f=>filter==="all"||f.severity===filter);

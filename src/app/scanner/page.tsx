@@ -4,6 +4,7 @@ import{useRouter,useSearchParams}from"next/navigation";
 import{CheckCircle2,Loader2,Circle,XCircle}from"lucide-react";
 import{AppShell}from"@/components/Shell";
 import{saveReport}from"@/lib/store";
+import{saveScanCloud}from"@/lib/cloud";
 import{scoreFindings,counts,ScanResult}from"@/lib/scan";
 const MODULES=[["tls","SSL / TLS & HTTPS redirect"],["headers","Security headers"],["dns","DNS records"],["cookies","Cookies"],["seo","SEO & mobile"],["links","Internal links"],["accessibility","Accessibility"]]as const;
 function ScannerInner(){
@@ -27,7 +28,7 @@ function ScannerInner(){
     dns:data.dns||{A:[],AAAA:[],MX:[],NS:[],TXT:[],CAA:[]},cookies:data.cookies||[],
     seo:data.seo||{title:null,description:null,h1Count:0,canonical:null,ogTitle:null,robots:false,sitemap:false,viewport:false},
     links:data.links||{checked:0,broken:[],total:0},images:data.images||{total:0,missingAlt:0},counts:counts(findings)};
-   await saveReport(result);router.push("/reports/"+result.id);
+   await saveReport(result);const cloudId=await saveScanCloud(result).catch(()=>null);router.push("/reports/"+(cloudId||result.id));
   }catch(e:any){setError(e.message);setStates(s=>({...s,error:"1"}))}finally{setRunning(false)}
  }
  useEffect(()=>{const d=params.get("domain");if(d)scan(d)},[]);// eslint-disable-line

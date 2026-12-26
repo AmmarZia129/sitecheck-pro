@@ -1,7 +1,10 @@
 "use client";
 import{useEffect,useState}from"react";
 import Link from"next/link";
-import{ShieldCheck,Sun,Moon,LayoutDashboard,History,Globe,Settings,ScanSearch,Menu,X}from"lucide-react";
+import{ShieldCheck,Sun,Moon,LayoutDashboard,History,Globe,Settings,ScanSearch,Menu,X,ShieldAlert,LogOut}from"lucide-react";
+import{currentProfile}from"@/lib/cloud";
+import{supabaseBrowser}from"@/lib/supabase/client";
+import{supabaseConfigured}from"@/lib/supabase/config";
 import{kvGet,kvSet}from"@/lib/store";
 export function useTheme(){
  const[theme,setTheme]=useState("dark");
@@ -11,7 +14,7 @@ export function useTheme(){
 }
 export function Nav(){
  const{theme,toggle}=useTheme();const[user,setUser]=useState<any>(null);const[open,setOpen]=useState(false);
- useEffect(()=>{kvGet("session",null).then(setUser)},[]);
+ useEffect(()=>{(async()=>{if(supabaseConfigured){const cp=await currentProfile();if(cp)setUser({name:cp.profile?.display_name||cp.user.email,email:cp.user.email,role:cp.profile?.role,verified:!!cp.user.email_confirmed_at});else setUser(null)}else setUser(await kvGet("session",null))})()},[]);
  const links=[["Home","/"],["Features","/#features"],["How it works","/#how"],["Pricing","/pricing"],["Documentation","/docs"]];
  return<header className="no-print sticky top-0 z-40 backdrop-blur border-b line" style={{background:"color-mix(in srgb,var(--bg) 85%,transparent)"}}>
   <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-3">
@@ -19,7 +22,8 @@ export function Nav(){
    <b className="text-lg">SiteCheck<span className="text-cyan2"> Pro</span></b></Link>
    <nav className="ml-auto hidden lg:flex gap-6 text-sm muted">{links.map(([t,h])=><Link key={t} href={h} className="hover:text-cyan2">{t}</Link>)}</nav>
    <button onClick={toggle} aria-label="Toggle theme" className="ml-auto lg:ml-4 card p-2.5 rounded-xl">{theme==="dark"?<Sun className="w-5 h-5"/>:<Moon className="w-5 h-5"/>}</button>
-   {user?<Link href="/dashboard" className="btn rounded-xl px-4 py-2 text-sm hidden sm:block">Dashboard</Link>
+   {user?<><Link href="/dashboard" className="btn rounded-xl px-4 py-2 text-sm hidden sm:block">Dashboard</Link>
+    <button aria-label="Logout" title="Logout" className="card p-2.5 rounded-xl" onClick={async()=>{await supabaseBrowser()?.auth.signOut();await kvSet("session",null);location.href="/"}}><LogOut className="w-5 h-5"/></button></>
     :<><Link href="/login" className="text-sm hidden sm:block">Login</Link><Link href="/register" className="btn rounded-xl px-4 py-2 text-sm">Get Started</Link></>}
    <button className="lg:hidden card p-2.5 rounded-xl" onClick={()=>setOpen(!open)} aria-label="Menu">{open?<X className="w-5 h-5"/>:<Menu className="w-5 h-5"/>}</button>
   </div>
@@ -28,7 +32,9 @@ export function Nav(){
  </header>;
 }
 export function AppShell({children,title}:{children:React.ReactNode;title:string}){
- const items=[[LayoutDashboard,"Dashboard","/dashboard"],[ScanSearch,"Scanner","/scanner"],[History,"History","/history"],[Globe,"Domains","/domains"],[Settings,"Settings","/settings"]]as const;
+ const[isAdmin,setIsAdmin]=useState(false);
+ useEffect(()=>{if(supabaseConfigured)currentProfile().then(cp=>setIsAdmin(cp?.profile?.role==="admin"&&cp?.profile?.status==="active"))},[]);
+ const items=[[LayoutDashboard,"Dashboard","/dashboard"],[ScanSearch,"Scanner","/scanner"],[History,"History","/history"],[Globe,"Domains","/domains"],[Settings,"Settings","/settings"],...(isAdmin?[[ShieldAlert,"Admin","/admin"]]as const:[])]as const;
  return<div className="min-h-screen"><Nav/>
   <div className="max-w-7xl mx-auto px-4 py-8 flex gap-6">
    <aside className="no-print hidden md:flex flex-col gap-1 w-52 shrink-0">

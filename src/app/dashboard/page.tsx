@@ -3,16 +3,31 @@ import{useEffect,useState}from"react";
 import Link from"next/link";
 import{AppShell,sevStyle,scoreColor}from"@/components/Shell";
 import{listReports}from"@/lib/store";
+import{currentProfile,listCloudRuns}from"@/lib/cloud";
+import{supabaseConfigured}from"@/lib/supabase/config";
 import type{ScanResult}from"@/lib/scan";
 export default function Dashboard(){
- const[reports,setReports]=useState<ScanResult[]|null>(null);const[domain,setDomain]=useState("");
- useEffect(()=>{listReports().then(setReports)},[]);
+ const[reports,setReports]=useState<ScanResult[]|null>(null);const[domain,setDomain]=useState("");const[account,setAccount]=useState<any>(null);
+ useEffect(()=>{(async()=>{
+  if(supabaseConfigured){const cp=await currentProfile();setAccount(cp);
+   const{runs}=await listCloudRuns({pageSize:50});
+   const cloud=runs.map(r=>r.result?{...r.result,id:r.id}:null).filter(Boolean)as ScanResult[];
+   const local=await listReports();
+   const seen=new Set(cloud.map(r=>r.domain+r.scannedAt));
+   setReports([...cloud,...local.filter(r=>!seen.has(r.domain+r.scannedAt))].sort((a,b)=>b.scannedAt.localeCompare(a.scannedAt)));return}
+  setReports(await listReports())})()},[]);
  if(!reports)return<AppShell title="Dashboard"><p className="muted">Loading your saved scans…</p></AppShell>;
  const avg=reports.length?Math.round(reports.reduce((a,r)=>a+r.score,0)/reports.length):0;
  const passed=reports.reduce((a,r)=>a+r.counts.pass,0),warnings=reports.reduce((a,r)=>a+r.counts.warning,0),failed=reports.reduce((a,r)=>a+r.counts.critical,0);
  const recentFindings=reports.flatMap(r=>r.findings.filter(f=>f.severity==="critical"||f.severity==="warning").map(f=>({...f,domain:r.domain,rid:r.id}))).slice(0,6);
  const byDomain=new Map<string,ScanResult[]>();reports.forEach(r=>byDomain.set(r.domain,[...(byDomain.get(r.domain)||[]),r]));
  return<AppShell title="Dashboard">
+  {supabaseConfigured&&account&&<div className="card p-5 mb-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+   <span><span className="muted">Account</span><br/><b>{account.profile?.display_name||account.user.email}</b></span>
+   <span><span className="muted">Email</span><br/><b>{account.user.email}</b></span>
+   <span><span className="muted">Verification</span><br/><b className={account.user.email_confirmed_at?"text-emerald-400":"text-amber-300"}>{account.user.email_confirmed_at?"Verified":"Not verified"}</b></span>
+   <span><span className="muted">Role</span><br/><b>{account.profile?.role||"user"}</b></span></div>}
+  {!supabaseConfigured&&<p className="text-xs muted mb-4">Local demo mode — connect Supabase env vars for accounts and cloud history.</p>}
   <form className="flex flex-col sm:flex-row gap-3 max-w-2xl mb-6" onSubmit={e=>{e.preventDefault();if(domain.trim())location.href="/scanner?domain="+encodeURIComponent(domain)}}>
    <input className="input flex-1 !py-3.5" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="Quick scan — yoursite.com" aria-label="Quick scan domain"/>
    <button className="btn rounded-2xl px-7 py-3.5">Scan</button></form>
